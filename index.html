@@ -234,6 +234,14 @@ background:radial-gradient(110% 80% at 50% 0,#22336a 0,#0d142b 58%,#070a16)}
 .stage .si b{display:block;font-family:var(--fd);font-size:54px;line-height:.95;color:var(--gold)}.stage .si span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
 .stage .stcap{position:absolute;left:12px;right:12px;bottom:8px;text-align:center;font-size:12px;color:#ffffffb0;pointer-events:none}
 .stage .fig-ph{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);font-family:var(--fd);font-size:90px;font-weight:800;opacity:.25}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:16px 12px;max-height:56vh;overflow:auto;padding:8px 6px}
+.pkc{position:relative;cursor:pointer;display:block;margin:0;padding:0;border-radius:14px;color:inherit}
+.pkc input{position:absolute;opacity:0;pointer-events:none}
+.pkc .card,.pkc .card.big{width:100%}
+.pkc.on{outline:3px solid var(--teal);outline-offset:3px}
+.pkc.on:after{content:"\2713";position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#06201d;display:grid;place-items:center;font-weight:800;z-index:2}
+.pkc.off{opacity:.3;cursor:not-allowed;filter:grayscale(.8)}
+.qadd{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px;margin:8px 0}
 </style>
 <div class="wrap"><div id="app"></div></div>
 <div id="modal"></div>
@@ -245,7 +253,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const STATS=[['spd','VEL'],['sht','TIR'],['pas','PAS'],['dri','DRI'],['def','DIF'],['phy','FIS']];
 const SK=STATS.map(s=>s[0]);
 const SL=Object.fromEntries(STATS);
-const STATS_GK=[['def','PAR'],['spd','RIF'],['dri','USC'],['pas','RIN'],['phy','POS'],['sht','PRE']],SLG=Object.fromEntries(STATS_GK),statsFor=r=>r==='POR'?STATS_GK:STATS;
+const STATS_GK=[['def','PAR'],['spd','TUF'],['dri','RIF'],['pas','USC'],['phy','POS'],['sht','RIN']],SLG=Object.fromEntries(STATS_GK),statsFor=r=>r==='POR'?STATS_GK:STATS;
 const ROLES={POR:'Portiere',DIF:'Difensore',CEN:'Centrocampista',ATT:'Attaccante'};
 const WEIGHTS={ATT:{sht:.25,dri:.20,spd:.20,pas:.15,phy:.10,def:.10},CEN:{pas:.25,dri:.20,sht:.15,def:.15,phy:.15,spd:.10},
 DIF:{def:.35,phy:.20,pas:.15,spd:.10,dri:.10,sht:.10},POR:{def:.30,spd:.20,dri:.15,pas:.15,phy:.10,sht:.10}};
@@ -967,13 +975,23 @@ function tKOHTML(t,admin){if(!t.ko){
     const done=tGroupsDone(t);return `<div class="panel"><p class="muted">${done?'I gironi sono finiti: puoi generare il tabellone con le squadre qualificate.':'La fase finale parte quando tutti i risultati dei gironi sono inseriti.'}</p>${admin&&done?`<button class="btn g" data-act="tGenKO">Genera fase finale</button>`:''}</div>`}
   const V=koView(t);return `<div class="brk" style="grid-template-columns:repeat(${V.length},minmax(210px,1fr))">${V.map((r,ri)=>`<div class="bcol"><h4>${koName(r.length)}</h4>${r.map(m=>{const w=koWin(m),sc=typeof m.sa==='number',row=(id,s,p)=>`<div class="bt ${w&&w===id?'w':''}"><span class="tlab">${tLab(t,id)}</span><b>${sc?s:''}${sc&&typeof p==='number'?` <small>(${p})</small>`:''}</b></div>`;
     return `<div class="bm">${row(m.ta,m.sa,m.pa)}${row(m.tb,m.sb,m.pb)}${m.bye?'<div class="small muted">Passa il turno</div>':''}${m.at||m.place?`<div class="small muted">${tFmtMatch(m)}</div>`:''}${admin&&!m.bye&&m.ta&&m.tb?`<button class="btn ${sc?'o':'g'} sm" style="margin-top:6px" data-act="tRes" data-k="K:${m.ri}:${m.i}">${sc?'Modifica':'Risultato'}</button>`:''}</div>`}).join('')}</div>`).join('')}</div>`}
-function tTeamModal(id){const t=tById(S.tid);if(!t||!isAdmin())return;const tm=id?tTeam(t,id):null,used=new Set((t.teams||[]).filter(x=>x.id!==id).flatMap(x=>x.players||[]));S.tl=S.tl||{};S.tl.U=tm?tm.logo||'':'';
+function tPickGrid(){const t=tById(S.tpk.tid),used=new Set((t.teams||[]).filter(x=>x.id!==S.tpk.eid).flatMap(x=>x.players||[]));
+  const L=derive().sort((a,b)=>(b.overall??-1)-(a.overall??-1)||a.name.localeCompare(b.name));
+  return L.map(p=>{const off=used.has(p.id),on=!off&&S.tpk.sel.has(p.id);return `<label class="pkc${on?' on':''}${off?' off':''}" title="${esc(p.name)}${off?' (in un’altra squadra)':''}"><input type="checkbox" name="tp" value="${esc(p.id)}" ${on?'checked':''} ${off?'disabled':''}>${cardHTML(p,true)}</label>`}).join('')||'<p class="muted small">Nessun giocatore: aggiungine uno qui sopra.</p>'}
+function tPickDraw(){const g=$('#tt_grid');if(g)g.innerHTML=tPickGrid();tPickCount()}
+function tPickCount(){const t=tById(S.tpk&&S.tpk.tid),c=$('#tt_cnt');if(!t||!c)return;const n=S.tpk.sel.size;c.textContent=n+' / '+t.format+' scelti';c.style.background=n>=t.format?'var(--green)':'';c.style.color=n>=t.format?'#fff':''}
+function tTeamModal(id){const t=tById(S.tid);if(!t||!isAdmin())return;const tm=id?tTeam(t,id):null;S.tl=S.tl||{};S.tl.U=tm?tm.logo||'':'';
+  S.tpk={tid:t.id,eid:id||'',sel:new Set(tm?(tm.players||[]):[])};
   modal(`<h2>${tm?'Modifica squadra':'Nuova squadra'}</h2><form data-form="tteam"><input type="hidden" id="tt_id" value="${esc(id||'')}">
   ${S.teams.length?`<label for="tt_pick">Scegli tra le squadre salvate</label><select id="tt_pick"><option value="">&mdash;</option>${S.teams.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`:''}
   <label for="tt_n">Nome squadra</label><input id="tt_n" maxlength="24" required value="${esc(tm?tm.name:'')}">
   <div class="tlp"><img id="tp_U" ${tm&&tm.logo?`src="${esc(tm.logo)}"`:'style="display:none"'} alt=""><label class="btn o sm" style="margin:0;cursor:pointer">Logo<input type="file" accept="image/*" data-logo="U" style="display:none"></label><button type="button" class="btn r sm" data-act="tlClear" data-k="U">&times;</button></div>
-  <h3 style="margin-top:14px">Giocatori <span class="small muted">(${TF[t.format]}: almeno ${t.format})</span></h3><div class="pgrid">${S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<label class="pk ${used.has(p.id)?'off':''}"><input type="checkbox" name="tp" value="${esc(p.id)}" ${tm&&(tm.players||[]).includes(p.id)?'checked':''} ${used.has(p.id)?'disabled':''}> ${esc(p.name)}${used.has(p.id)?' <small>(in un&rsquo;altra squadra)</small>':''}</label>`).join('')||'<p class="muted small">Nessun giocatore: serve che gli amici creino la card.</p>'}</div>
-  <div style="margin-top:14px"><button class="btn g">Salva squadra</button></div></form>`)}
+  <div class="row between" style="margin-top:16px"><h3>Giocatori <span class="small muted">(${TF[t.format]}: almeno ${t.format})</span></h3><span class="pill" id="tt_cnt"></span></div>
+  <div class="qadd"><div class="row"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--fg)">Quanti <input type="number" id="tt_k" min="1" max="30" value="${t.format}" style="width:70px"></label><button type="button" class="btn sm" data-act="tPickRandom">&#127922; Scegli a caso (bilanciata)</button><button type="button" class="btn o sm" data-act="tPickClear">Svuota</button></div>
+  <p class="small muted" style="margin:6px 0 10px">Il sorteggio pesca tra i giocatori liberi cercando una squadra di forza simile alle altre e con un solo portiere.</p>
+  <div class="row"><input id="tt_qn" maxlength="30" placeholder="Giocatore nuovo: nome" style="flex:1;min-width:150px" aria-label="Nome del nuovo giocatore"><select id="tt_qr" style="width:150px" aria-label="Ruolo">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k==='CEN'?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="btn g sm" data-act="tPickAdd">+ Aggiungi</button></div></div>
+  <div class="pkgrid" id="tt_grid">${tPickGrid()}</div>
+  <div style="margin-top:14px"><button class="btn g">Salva squadra</button></div></form>`);tPickCount()}
 function tResModal(key){const t=tById(S.tid);if(!t||!isAdmin())return;const k=key.split(':');let f,A,B,ko=false;
   if(k[0]==='G'){f=(t.fixtures||[]).find(x=>x.id===k[1]);if(!f)return;A=f.a;B=f.b}else{const v=koView(t)[+k[1]][+k[2]];f=v;A=v.ta;B=v.tb;ko=true}
   modal(`<h2>Risultato</h2><form data-form="tres"><input type="hidden" id="tr_k" value="${esc(key)}"><div class="row" style="align-items:flex-end"><div style="flex:1"><label for="tr_a">${esc((tTeam(t,A)||{}).name||'A')}</label><input id="tr_a" type="number" min="0" max="99" value="${typeof f.sa==='number'?f.sa:''}"></div><b style="padding-bottom:12px">-</b><div style="flex:1"><label for="tr_b">${esc((tTeam(t,B)||{}).name||'B')}</label><input id="tr_b" type="number" min="0" max="99" value="${typeof f.sb==='number'?f.sb:''}"></div></div>
@@ -994,7 +1012,7 @@ function vRules(){const L=(a)=>`<ul class="rl">${a.map(x=>`<li>${x}</li>`).join(
   <div class="panel" style="margin-top:16px"><h3>&#127941; Tornei</h3>
   ${L(['Gli admin creano tornei a 5, 7, 8 o 9: iscrivono le squadre con i loro giocatori e l&rsquo;app prepara il calendario.','Formule: gironi + fase finale, girone unico (campionato) oppure eliminazione diretta. Andata e ritorno facoltativi.','Nei gironi vittoria 3 punti, pareggio 1, sconfitta 0; a parit&agrave; contano differenza reti e gol fatti.','Nella fase finale non ci sono pareggi: si decide ai rigori. Passano le prime di ogni girone indicate dall&rsquo;admin; se le squadre non sono potenze di due, le meglio classificate saltano il primo turno.','I risultati si aggiornano a mano partita dopo partita: classifica e tabellone si ricalcolano da soli.'])}</div>
   <div class="panel" style="margin-top:16px"><h3>&#127183; Card e voti</h3>
-  ${L(['Ogni giocatore ha la sua card FIFA-style con sei statistiche: VEL, TIR, PAS, DRI, DIF, FIS. I <b>portieri</b> hanno statistiche tutte loro: PAR (parata), RIF (riflessi), USC (uscite), RIN (rinvio), POS (posizionamento), PRE (presa).','Le statistiche nascono dai voti incrociati degli amici (non puoi votare te stesso). La card si sblocca quando ci sono abbastanza voti.','Sull&rsquo;overall della card contano solo le <b>ultime due partite giocate</b> dal giocatore: ogni <b>vittoria +1</b>, ogni <b>sconfitta &minus;1</b>, ogni <b>autogol &minus;1</b> (malus); il pareggio non cambia nulla. Quindi il bonus va da &minus;4 a +2 circa e cambia a ogni partita. Il bonus (freccia verde o rossa) si somma al voto degli amici.','Le squadre si creano bilanciate, casuali o a mano; si possono anche personalizzare nome e logo.'])}</div>`}
+  ${L(['Ogni giocatore ha la sua card FIFA-style con sei statistiche: VEL, TIR, PAS, DRI, DIF, FIS. I <b>portieri</b> hanno statistiche tutte loro: PAR (parata), TUF (tuffo), RIF (riflessi), USC (uscite), POS (posizionamento), RIN (rinvio).','Le statistiche nascono dai voti incrociati degli amici (non puoi votare te stesso). La card si sblocca quando ci sono abbastanza voti.','Sull&rsquo;overall della card contano solo le <b>ultime due partite giocate</b> dal giocatore: ogni <b>vittoria +1</b>, ogni <b>sconfitta &minus;1</b>, ogni <b>autogol &minus;1</b> (malus); il pareggio non cambia nulla. Quindi il bonus va da &minus;4 a +2 circa e cambia a ogni partita. Il bonus (freccia verde o rossa) si somma al voto degli amici.','Le squadre si creano bilanciate, casuali o a mano; si possono anche personalizzare nome e logo.'])}</div>`}
 const mailList=()=>{const out=S.contacts.filter(c=>c.email&&c.on!==false),have=new Set(S.contacts.map(c=>c.id));for(const p of S.players){const u=p.userId,e=u&&(S.prof[u]||{}).email;if(e&&!have.has(u))out.push({id:u,email:e,on:true})}return out};
 function mailTpl(kind,m){const L=inviteUrl(),d=m?(fmt(m.at||matchTs(m))||''):'',pl=m&&m.place?m.place:'';
   const T={new:[`Terapia Cup: ${m?m.title:'nuova partita'}`,`Ciao!\n\nNuova partita: ${m?m.title:''}\nQuando: ${d}\n${pl?'Dove: '+pl+'\n':''}\nConferma la presenza e guarda i dettagli qui: ${L}\n\nA presto, Terapia Cup`],
@@ -1228,6 +1246,22 @@ const ACT={
    const c=$('#pf_cutchk');if(c)c.checked=true;recut(true)},
  toggleAdmin:async t=>{const u=t.dataset.uid,set=new Set(S.admins);set.has(u)?set.delete(u):set.add(u);await dref('config/admins').set({ids:[...set]});toast(set.has(u)?'Nuovo Admin':'Admin rimosso')}
 };
+ACT.tPickAdd=async()=>{if(!S.tpk||!isAdmin())return;const n=($('#tt_qn').value||'').trim(),r=$('#tt_qr').value;if(!n)return toast('Scrivi il nome del giocatore',true);
+  if(S.players.some(p=>p.name.trim().toLowerCase()===n.toLowerCase()))return toast('Esiste già un giocatore con questo nome',true);
+  const pid=rid(),d={name:n.slice(0,30),role:r,photo:null,views:null,userId:null,createdAt:Date.now()};await dref('players/'+pid).set(d);
+  if(!S.players.some(p=>p.id===pid))S.players.push({id:pid,...d});S.tpk.sel.add(pid);$('#tt_qn').value='';tPickDraw();toast('Giocatore aggiunto e selezionato: la sua card si completa con i voti')};
+ACT.tPickClear=()=>{if(!S.tpk)return;S.tpk.sel=new Set();tPickDraw()};
+ACT.tPickRandom=()=>{if(!S.tpk)return;const t=tById(S.tpk.tid);if(!t)return;
+  const usedIds=new Set((t.teams||[]).filter(x=>x.id!==S.tpk.eid).flatMap(x=>x.players||[])),all=derive(),by=Object.fromEntries(all.map(p=>[p.id,p])),pool=all.filter(p=>!usedIds.has(p.id)),ov=p=>p.overall??55;
+  let k=Math.round(+($('#tt_k').value)||t.format);k=Math.max(1,Math.min(30,k));if(pool.length<k)return toast('Giocatori liberi: '+pool.length+'. Abbassa il numero o aggiungine di nuovi.',true);
+  const others=(t.teams||[]).filter(x=>x.id!==S.tpk.eid&&(x.players||[]).length).map(x=>{const v=x.players.map(i=>by[i]).filter(Boolean).map(ov);return v.reduce((a,b)=>a+b,0)/Math.max(1,v.length)});
+  const target=others.length?others.reduce((a,b)=>a+b,0)/others.length:pool.reduce((a,p)=>a+ov(p),0)/pool.length,hasGK=pool.some(p=>p.role==='POR'),res=[];
+  for(let i=0;i<500;i++){const a=pool.slice();for(let j=a.length-1;j>0;j--){const m=Math.floor(Math.random()*(j+1));[a[j],a[m]]=[a[m],a[j]]}const s=a.slice(0,k),avg=s.reduce((x,p)=>x+ov(p),0)/k,gk=s.filter(p=>p.role==='POR').length;
+    let c=Math.abs(avg-target);if(hasGK&&k>=5)c+=6*Math.abs(gk-1);else if(gk>1)c+=6*(gk-1);if(k>=5&&!s.some(p=>p.role==='ATT'))c+=2;if(k>=5&&!s.some(p=>p.role==='DIF'))c+=2;res.push([c,s])}
+  res.sort((x,y)=>x[0]-y[0]);const best=res[Math.floor(Math.random()*Math.min(3,res.length))][1];
+  S.tpk.sel=new Set(best.map(p=>p.id));tPickDraw();toast('Squadra estratta: premi di nuovo per un altro sorteggio')};
+document.addEventListener('change',e=>{const i=e.target;if(!S.tpk||!i||i.name!=='tp')return;if(i.checked)S.tpk.sel.add(i.value);else S.tpk.sel.delete(i.value);const l=i.closest('.pkc');if(l)l.classList.toggle('on',i.checked);tPickCount()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='tt_qn'){e.preventDefault();wr(()=>ACT.tPickAdd())}});
 const FORMS={
  bet:async f=>{const m=S.matches.find(x=>x.id===f.dataset.mid);if(!S.me.id||!m)return;if(!betsOpen(m))return toast('Scommesse chiuse',true);
    const b={matchId:f.dataset.mid,market:f.dataset.mk,pick:f.dataset.pk},q=oddOf(b),stake=parseInt($('#bs').value,10),max=Math.min(CR.maxBet,credits(S.me.id).balance);
