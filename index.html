@@ -543,12 +543,12 @@ function render(){
   let notes='';
   if(S.ro)notes+=`<div class="note warn"><span>Hai accesso in sola lettura. Per votare e partecipare chiedi al proprietario di condividerti la pagina come Collaboratore.</span></div>`;
   else if(!S.me.id)notes+=`<div class="note warn"><span>Non risulti collegato con un account: puoi guardare ma non votare.</span></div>`;
-  else if(!myPlayer())notes+=`<div class="note"><span>Non hai ancora una card. Crea il tuo profilo o collegati al tuo nome se un admin ti ha già inserito.</span><button class="btn g sm" data-act="onboard">Crea la mia card</button></div>`;
+  else if(!myPlayer())notes+=`<div class="note"><span>Non hai ancora una card. Crea il tuo profilo o collegati al tuo nome se un admin ti ha già inserito.${S.me.email?`<br><span class="small muted">Account: ${esc(S.me.email)}. Hai usato l&rsquo;email sbagliata?</span>`:''}</span><span class="row"><button class="btn g sm" data-act="onboard">Crea la mia card</button><button class="btn o sm" data-act="logout">Cambia account</button></span></div>`;
   const mineP=myPlayer(),nm=(mineP&&mineP.name)||S.me.name||'',av=mineP&&mineP.photo?`<img class="pav" src="${esc(mineP.photo)}" alt="">`:(S.me.avatar?`<img src="${esc(S.me.avatar)}" alt="">`:'');
   app.innerHTML=`<header class="top"><div class="brand" data-act="tab" data-id="home" role="button" tabindex="0" aria-label="Terapia Cup, vai alla home"><img src="${LOGO_S}" alt="Terapia Cup"></div>
   <nav class="inav" aria-label="Sezioni">${TABS.filter(t=>t[0]!=='home'&&t[0]!=='profilo'&&(t[0]!=='utenti'||S.me.owner)).map(([id])=>navBtnHTML(id)).join('')}</nav>
   <div style="flex:1"></div>
-  <div class="who">${S.me.id&&!S.ro?`<button class="chip" data-act="tab" data-id="negozio" title="I tuoi crediti">&#128176; ${credits(S.me.id).balance}</button>`:''}<button class="pchip" data-act="tab" data-id="profilo" title="Il tuo profilo" aria-label="Il tuo profilo">${av}<span>${esc(nm)}</span><em class="badge">${roleLabel()}</em></button></div></header>${notes}<main id="main"></main>`;
+  <div class="who">${S.me.id&&!S.ro?`<button class="chip" data-act="tab" data-id="negozio" title="I tuoi crediti">&#128176; ${credits(S.me.id).balance}</button>`:''}<button class="pchip" data-act="tab" data-id="profilo" title="Il tuo profilo" aria-label="Il tuo profilo">${av}<span>${esc(nm)}</span><em class="badge">${roleLabel()}</em></button>${S.me.id?`<button class="btn o sm" data-act="logout" data-confirm="Sicuro?" title="Esci${S.me.email?' da '+esc(S.me.email):''}" aria-label="Esci dall'account">Esci</button>`:''}</div></header>${notes}<main id="main"></main>`;
   const v={home:vHome,giocatori:vPlayers,sondaggi:vPolls,partite:vMatches,scommesse:vBets,negozio:vShop,classifica:vRank,profilo:vProfile,regole:vRules,tornei:vTornei,utenti:vUsers}[S.tab]||vHome;
   $('#main').innerHTML=(S.tab!=='home'?`<button class="btn o sm back" data-act="tab" data-id="home">&larr; Home</button>`:'')+v();
   if(keep){const q=$('#q');if(q){q.focus();q.setSelectionRange(keep[0],keep[1])}}
@@ -605,7 +605,7 @@ function playerFormHTML(p,mode){const unl=!p||!p.userId;
   ${isAdmin()&&p&&p.userId&&p.userId!==S.me.id?`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf_unlink"> Scollega l'account da questo giocatore</label>`:''}
   <div style="margin-top:14px"><button class="btn g">${mode==='new'?'Crea giocatore':'Salva'}</button></div></form>`}
 function onboard(){resetPhoto();const free=S.players.filter(p=>!p.userId);
-  modal(`<h2>La tua card</h2><p class="muted small" style="margin:6px 0 0">Crea il tuo profilo: potrai autovalutarti e farti votare dagli amici.</p>${playerFormHTML(null,'self')}
+  modal(`<h2>La tua card</h2><p class="muted small" style="margin:6px 0 0">Crea il tuo profilo: potrai autovalutarti e farti votare dagli amici.</p>${S.me.email?`<p class="small muted" style="margin:8px 0 0">Stai usando l&rsquo;account <b>${esc(S.me.email)}</b>. Email sbagliata? <button type="button" class="btn o sm" data-act="logout">Esci e cambia account</button></p>`:''}${playerFormHTML(null,'self')}
   ${free.length?`<h3 style="margin-top:22px">Sei già in lista?</h3><p class="muted small">Se un admin ti ha già inserito, collegati al tuo nome.</p><div class="row" style="margin-top:8px">${free.map(p=>`<button class="btn o sm" data-act="claim" data-id="${esc(p.id)}">Sono ${esc(p.name)}</button>`).join('')}</div>`:''}`,true)}
 
 /* ---------- sondaggi ---------- */
@@ -813,7 +813,7 @@ function vProfile(){
     <label for="pr_role">Ruolo principale</label><select id="pr_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select>
     <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:110px"><label for="pr_num">Numero di maglia</label><input id="pr_num" type="number" min="1" max="99" value="${me.num||''}"></div><div style="flex:2;min-width:150px"><label for="pr_foot">Piede preferito</label><select id="pr_foot"><option value="">-</option>${Object.entries(FOOT).map(([k,v])=>`<option value="${k}" ${me.foot===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
     <label for="pr_motto">Motto</label><input id="pr_motto" maxlength="80" value="${esc(me.motto||'')}" placeholder="La tua frase da campione">
-    <p class="small muted" style="margin:8px 0 0">Nome, soprannome, numero, piede e motto sono visibili agli amici nella tua scheda. Accesso con l'account: ${esc(S.me.name||'-')} &middot; ${roleLabel()}. <button class="btn o sm" data-act="logout" style="margin-left:6px">Esci</button></p>
+    <p class="small muted" style="margin:8px 0 0">Nome, soprannome, numero, piede e motto sono visibili agli amici nella tua scheda. Accesso con l'account: ${esc(S.me.name||'-')}${S.me.email?' ('+esc(S.me.email)+')':''} &middot; ${roleLabel()}. <button class="btn o sm" data-act="logout" style="margin-left:6px">Esci</button></p>
     <div style="margin-top:12px"><button class="btn g">Salva profilo</button></div></form></div></div>
   <div class="hgrid">
   <div class="panel"><h3>I miei numeri</h3><div class="kv"><span>Partite giocate</span><b>${t.played}</b></div><div class="kv"><span>Vittorie / pareggi / sconfitte</span><b>${t.wins} / ${t.draws} / ${t.losses}</b></div><div class="kv"><span>Gol</span><b>${t.goals}</b></div><div class="kv"><span>Assist</span><b>${t.assists}</b></div>
@@ -1512,7 +1512,7 @@ $l('lf').addEventListener('submit', async e => {
 });
 $l('lgg').addEventListener('click', async () => {
   setErr(''); busy(true);
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (err) { setErr(authMsg(err)); }
+  try { const gp = new GoogleAuthProvider(); gp.setCustomParameters({ prompt: 'select_account' }); await signInWithPopup(auth, gp); } catch (err) { setErr(authMsg(err)); }
   busy(false);
 });
 $l('lrst').addEventListener('click', async () => {
