@@ -731,7 +731,7 @@ function vHome(){const now=Date.now(),nm=nextMatch(),lm=lastMatch(),lt=lm&&match
   const top=derive().filter(p=>p.perf.played>0).sort((a,b)=>b.perf.pts-a.perf.pts||b.perf.goals-a.perf.goals||b.perf.assists-a.perf.assists||a.name.localeCompare(b.name)).slice(0,5);
   const txt=encodeURIComponent('Entra nella Terapia Cup, il calcetto tra amici: crea la tua card, vota i compagni e scommetti con i crediti. '+inviteUrl());
   return `${pollsHome()}<section class="hero"><img src="${LOGO_L}" alt="Terapia Cup"><div class="hg"><h1>${first?'Ciao '+esc(first):'Terapia Cup'}</h1><p>Il calcetto tra amici: card, voti, squadre, scommesse e classifiche. Tutto qui.</p>
-  ${!mine&&S.me.id&&!S.ro?`<button class="btn g" style="margin-top:12px" data-act="onboard">Crea la mia card</button>`:''}</div>${wallBox()}</section>${lastResHTML(lm)}
+  <div class="row" style="margin-top:12px">${!mine&&S.me.id&&!S.ro?`<button class="btn g" data-act="onboard">Crea la mia card</button>`:''}${window.tcCanInstall&&window.tcCanInstall()?`<button class="btn" data-act="installApp">&#128241; Scarica app</button>`:''}</div></div>${wallBox()}</section>${lastResHTML(lm)}
   ${tilesHTML()}
   <div class="hgrid">
   <div class="panel"><h3>Da quanto non giochiamo</h3>${lm&&lt?`<div class="tm" data-tick="up" data-ts="${lt}">${tmHTML(now-lt,'up')}</div><div class="muted small">Ultima: ${esc(lm.title)} &middot; ${esc(fmt(lm.at||lt))}${typeof lm.sa==='number'?` &middot; ${lm.sa}-${lm.sb}`:''}</div>`:`<p class="muted" style="margin-top:10px">Nessuna partita giocata ancora: il contatore parte dal primo risultato.</p>`}</div>
@@ -1257,6 +1257,16 @@ ACT.tPickAdd=async()=>{if(!S.tpk||!isAdmin())return;const n=($('#tt_qn').value||
   if(S.players.some(p=>p.name.trim().toLowerCase()===n.toLowerCase()))return toast('Esiste già un giocatore con questo nome',true);
   const pid=rid(),d={name:n.slice(0,30),role:r,photo:null,views:null,userId:null,createdAt:Date.now()};await dref('players/'+pid).set(d);
   if(!S.players.some(p=>p.id===pid))S.players.push({id:pid,...d});S.tpk.sel.add(pid);$('#tt_qn').value='';tPickDraw();toast('Giocatore aggiunto e selezionato: la sua card si completa con i voti')};
+ACT.installApp=async()=>{
+  const q=window.tcDeferred;
+  if(q){window.tcDeferred=null;q.prompt();try{const r=await q.userChoice;if(r&&r.outcome==='accepted')toast('Installazione avviata: trovi Terapia Cup tra le tue app')}catch(e){}const b=document.getElementById('inst');if(b)b.remove();return}
+  const ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1),and=/android/i.test(ua),inapp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|TikTok/i.test(ua);
+  let steps;
+  if(inapp)steps=['Questo browser integrato non permette di installare l&rsquo;app.','Tocca il menu (i tre puntini o l&rsquo;icona della bussola) e scegli <b>Apri nel browser</b>.','Poi torna qui e premi di nuovo <b>Scarica app</b>.'];
+  else if(ios)steps=['Apri il sito con <b>Safari</b> (da Chrome su iPhone non si pu&ograve;).','Tocca <b>Condividi</b>, il quadrato con la freccia verso l&rsquo;alto.','Scorri e scegli <b>Aggiungi a Home</b>, poi <b>Aggiungi</b>.'];
+  else if(and)steps=['Apri il sito con <b>Chrome</b>.','Tocca il menu <b>&#8942;</b> in alto a destra.','Scegli <b>Installa app</b> (o <b>Aggiungi a schermata Home</b>) e conferma.'];
+  else steps=['Con <b>Chrome</b> o <b>Edge</b> cerca l&rsquo;icona di installazione a destra della barra degli indirizzi, oppure il menu &#8942; e <b>Installa Terapia Cup</b>.','Su telefono apri questo stesso sito dal telefono e premi di nuovo <b>Scarica app</b>.'];
+  modal(`<h2>Scarica l&rsquo;app</h2><p class="muted small" style="margin-bottom:6px">Ti mette l&rsquo;icona di Terapia Cup tra le app del telefono, a schermo intero e senza barra del browser.</p><ol class="steps">${steps.map(x=>`<li>${x}</li>`).join('')}</ol>`,true)};
 ACT.tPickClear=()=>{if(!S.tpk)return;S.tpk.sel=new Set();tPickDraw()};
 ACT.tPickRandom=()=>{if(!S.tpk)return;const t=tById(S.tpk.tid);if(!t)return;
   const usedIds=new Set((t.teams||[]).filter(x=>x.id!==S.tpk.eid).flatMap(x=>x.players||[])),all=derive(),by=Object.fromEntries(all.map(p=>[p.id,p])),pool=all.filter(p=>!usedIds.has(p.id)),ov=p=>p.overall??55;
@@ -1374,13 +1384,15 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS
 (function(){
   if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  window.tcCanInstall=()=>!standalone;
+  window.tcDeferred=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.tcDeferred=e});
   if(standalone)return;
   let dismissed=false;try{dismissed=localStorage.getItem('tc_install_off')==='1'}catch(e){}
   if(dismissed)return;
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
   const mobile=/android|iphone|ipad|ipod/i.test(navigator.userAgent);
   if(!mobile)return;
-  let deferred=null;
   const st=document.createElement('style');
   st.textContent='#inst{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;background:var(--surf);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 28px #0007;font-size:14px}#inst p{margin:0;flex:1;min-width:0}#inst button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}#inst .go{background:var(--blue);color:#fff}#inst .no{background:transparent;color:var(--mut);font-size:20px;padding:4px 8px}';
   document.head.appendChild(st);
@@ -1390,9 +1402,9 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS
     d.innerHTML='<p>'+html+'</p>'+(withBtn?'<button class="go" type="button">Installa</button>':'')+'<button class="no" type="button" aria-label="Chiudi">&times;</button>';
     document.body.appendChild(d);
     d.querySelector('.no').onclick=()=>{d.remove();try{localStorage.setItem('tc_install_off','1')}catch(e){}};
-    const g=d.querySelector('.go');if(g)g.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;d.remove()};
+    const g=d.querySelector('.go');if(g)g.onclick=async()=>{const q=window.tcDeferred;if(!q)return;window.tcDeferred=null;q.prompt();try{await q.userChoice}catch(e){}d.remove()};
   }
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show('&#128241; Installa <b>Terapia Cup</b> sul telefono.',true)});
+  addEventListener('beforeinstallprompt',e=>{show('&#128241; Installa <b>Terapia Cup</b> sul telefono.',true)});
   if(ios)addEventListener('load',()=>setTimeout(()=>show('&#128241; Per installare l&rsquo;app: tocca <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi a Home</b>.',false),2500));
 })();
 </script>
